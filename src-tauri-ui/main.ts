@@ -38,7 +38,7 @@ const HOTKEYS: ReadonlyArray<readonly [ui: string, backend: string]> = [
 ];
 const MODES: ReadonlyArray<readonly [Mode, string]> = [['off', 'Off'], ['schedule', 'Scheduled'], ['threshold', 'RAM high']];
 
-let state: AppState = { settings: { auto_clean: true, interval_minutes: 15, hotkey: 'Ctrl+Alt+R', clean_temp: true, trim_background_apps: false, start_with_windows: false, close_to_tray: true, dark_mode: false, auto_threshold: false, threshold_percent: 75 }, memory: { available: false, used_gb: 0, total_gb: 0, percent: 0 }, status: 'Starting…', logs: [], update_version: null, current_version: 'v0.3.7', cleaning: false, hotkey_active: true };
+let state: AppState = { settings: { auto_clean: true, interval_minutes: 15, hotkey: 'Ctrl+Alt+R', clean_temp: true, trim_background_apps: false, start_with_windows: false, close_to_tray: true, dark_mode: false, auto_threshold: false, threshold_percent: 75 }, memory: { available: false, used_gb: 0, total_gb: 0, percent: 0 }, status: 'Starting…', logs: [], update_version: null, current_version: 'v0.3.8', cleaning: false, hotkey_active: true };
 let revision = 0;
 let saveTimer = 0;
 let settingsDirty = false;
@@ -346,13 +346,20 @@ function showError(e: unknown): void {
   setNotice(typeof e === 'string' ? e : e instanceof Error ? e.message : 'RAMOpt operation failed.', true);
   renderLive();
 }
+// The window is created hidden; it is shown once the first screen is rendered with the saved settings
+// (theme included), so it never appears blank or in the wrong theme. A timer, not requestAnimationFrame:
+// a hidden window gets no animation frames. The delay lets the first fitWindow resize land first.
+function reportReady(): void {
+  window.setTimeout(() => void invoke('frontend_ready').catch(() => {}), 80);
+}
 async function initialize(): Promise<void> {
   try {
     await refresh();
+    reportReady();
     unlistenState = await listen('app-state-changed', () => void refresh());
     unlistenSettings = await listen('open-settings', openSettings);
     window.setInterval(() => void refresh(), 5000);
-  } catch (e) { showError(e); }
+  } catch (e) { showError(e); reportReady(); }
 }
 window.addEventListener('beforeunload', () => { unlistenState?.(); unlistenSettings?.(); });
 buildShell(); bindControls(); render(); void initialize();

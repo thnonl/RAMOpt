@@ -25,6 +25,10 @@ const HOTKEY_RETRY_INTERVAL: Duration = Duration::from_secs(10);
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(20);
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 static UPDATE_STARTED: AtomicBool = AtomicBool::new(false);
+/// Set once the UI has rendered with the saved settings (theme included); the window stays hidden until then.
+static UI_READY: AtomicBool = AtomicBool::new(false);
+/// Shows the window anyway if the UI never reports ready, so a broken page is never an invisible app.
+const READY_FALLBACK: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Serialize)]
 struct MemorySnapshot {
@@ -325,8 +329,28 @@ fn save_settings(
     }
     *lock(&s.settings) = settings.clone();
     sync_tray(&a, &settings);
+    set_ground(&a, settings.dark_mode);
     emit(&a);
     Ok(settings)
+}
+/// The UI has rendered its first full screen in the saved theme: show the window now (it is created hidden).
+#[tauri::command]
+fn frontend_ready(a: AppHandle) {
+    if !UI_READY.swap(true, Ordering::AcqRel) {
+        show(&a);
+    }
+}
+/// Paints the native window and web view in the theme's background (`--bg` in style.css) so nothing white
+/// shows before the page paints or while it resizes.
+fn set_ground(a: &AppHandle, dark: bool) {
+    let color = if dark {
+        tauri::window::Color(0x14, 0x19, 0x23, 255)
+    } else {
+        tauri::window::Color(0xf4, 0xf6, 0xfb, 255)
+    };
+    if let Some(w) = a.get_webview_window("main") {
+        let _ = w.set_background_color(Some(color));
+    }
 }
 #[tauri::command]
 fn restore_defaults(a: AppHandle, s: State<'_, Arc<RuntimeState>>) -> Result<Settings, String> {
@@ -346,6 +370,7 @@ fn restore_defaults(a: AppHandle, s: State<'_, Arc<RuntimeState>>) -> Result<Set
     }
     *lock(&s.settings) = settings.clone();
     sync_tray(&a, &settings);
+    set_ground(&a, settings.dark_mode);
     push_log(&s, "Settings", "info", "Settings restored to defaults");
     emit(&a);
     Ok(settings)
@@ -955,6 +980,16 @@ pub fn run() {
         .plugin(autostart)
         .setup(move |app| {
             app.manage(state.clone());
+            set_ground(app.handle(), lock(&state.settings).dark_mode);
+            let fallback = app.handle().clone();
+            thread::spawn(move || {
+                thread::sleep(READY_FALLBACK);
+                if !UI_READY.swap(true, Ordering::AcqRel) {
+                    backend::log("UI did not report ready in time; showing the window anyway");
+                    let app = fallback.clone();
+                    let _ = fallback.run_on_main_thread(move || show(&app));
+                }
+            });
             sync_startup(
                 app.handle().clone(),
                 lock(&state.settings).start_with_windows,
@@ -998,7 +1033,8 @@ pub fn run() {
             save_settings,
             restore_defaults,
             clean_now,
-            install_update
+            install_update,
+            frontend_ready
         ])
         .build(tauri::generate_context!())
         .expect("Tauri application initialization failed");

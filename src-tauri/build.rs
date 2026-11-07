@@ -34,6 +34,7 @@ fn main() {
         "restore_defaults",
         "clean_now",
         "install_update",
+        "frontend_ready",
     ]);
     let attrs = tauri_build::Attributes::new().app_manifest(app_manifest);
     #[cfg(windows)]

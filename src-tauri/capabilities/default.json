@@ -14,6 +14,7 @@
     "allow-save-settings",
     "allow-restore-defaults",
     "allow-clean-now",
-    "allow-install-update"
+    "allow-install-update",
+    "allow-frontend-ready"
   ]
 }
