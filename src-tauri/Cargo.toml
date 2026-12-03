@@ -1,6 +1,6 @@
 [package]
 name = "ramopt-tauri"
-version = "0.3.8"
+version = "0.3.9"
 description = "Lightweight Windows RAM cleanup utility"
 authors = []
 edition = "2024"

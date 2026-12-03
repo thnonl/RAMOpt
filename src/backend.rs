@@ -33,6 +33,9 @@ pub struct Settings {
     pub start_with_windows: bool,
     #[serde(default = "default_close_to_tray")]
     pub close_to_tray: bool,
+    /// Starts with only the tray icon; the window opens from the tray icon or by launching RAMOpt again.
+    #[serde(default = "default_start_hidden")]
+    pub start_hidden: bool,
     #[serde(default)]
     pub dark_mode: bool,
     #[serde(default)]
@@ -49,6 +52,10 @@ fn default_close_to_tray() -> bool {
     true
 }
 
+fn default_start_hidden() -> bool {
+    true
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -59,6 +66,7 @@ impl Default for Settings {
             trim_background_apps: false,
             start_with_windows: false,
             close_to_tray: default_close_to_tray(),
+            start_hidden: default_start_hidden(),
             dark_mode: false,
             auto_threshold: false,
             threshold_percent: 75,
@@ -1178,6 +1186,7 @@ mod tests {
         )
         .expect("valid settings");
         assert!(settings.close_to_tray);
+        assert!(settings.start_hidden);
         assert!(!settings.dark_mode);
         assert!(!settings.auto_threshold);
         assert_eq!(settings.threshold_percent, 75);
@@ -1192,6 +1201,7 @@ mod tests {
         assert!(!settings.start_with_windows);
         assert!(!settings.auto_threshold);
         assert!(settings.close_to_tray);
+        assert!(settings.start_hidden);
     }
 
     #[test]

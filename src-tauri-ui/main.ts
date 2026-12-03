@@ -17,7 +17,7 @@ const { getCurrentWindow } = window.__TAURI__.window;
 
 type Settings = {
   auto_clean: boolean; interval_minutes: number; hotkey: string; clean_temp: boolean;
-  trim_background_apps: boolean; start_with_windows: boolean; close_to_tray: boolean;
+  trim_background_apps: boolean; start_with_windows: boolean; close_to_tray: boolean; start_hidden: boolean;
   dark_mode: boolean; auto_threshold: boolean; threshold_percent: number;
 };
 type LogEntry = { time_ms: number; source: string; level: 'ok' | 'warn' | 'error' | 'info'; message: string };
@@ -26,7 +26,7 @@ type AppState = {
   memory: { available: boolean; used_gb: number; total_gb: number; percent: number };
   status: string; logs: LogEntry[]; update_version: string | null; current_version: string; cleaning: boolean; hotkey_active: boolean;
 };
-type ToggleKey = 'clean_temp' | 'trim_background_apps' | 'start_with_windows' | 'close_to_tray' | 'dark_mode';
+type ToggleKey = 'clean_temp' | 'trim_background_apps' | 'start_with_windows' | 'close_to_tray' | 'start_hidden' | 'dark_mode';
 // Scheduled and threshold cleanup exclude each other, so the UI models them as one choice.
 type Mode = 'off' | 'schedule' | 'threshold';
 
@@ -38,7 +38,7 @@ const HOTKEYS: ReadonlyArray<readonly [ui: string, backend: string]> = [
 ];
 const MODES: ReadonlyArray<readonly [Mode, string]> = [['off', 'Off'], ['schedule', 'Scheduled'], ['threshold', 'RAM high']];
 
-let state: AppState = { settings: { auto_clean: true, interval_minutes: 15, hotkey: 'Ctrl+Alt+R', clean_temp: true, trim_background_apps: false, start_with_windows: false, close_to_tray: true, dark_mode: false, auto_threshold: false, threshold_percent: 75 }, memory: { available: false, used_gb: 0, total_gb: 0, percent: 0 }, status: 'Starting…', logs: [], update_version: null, current_version: 'v0.3.8', cleaning: false, hotkey_active: true };
+let state: AppState = { settings: { auto_clean: true, interval_minutes: 15, hotkey: 'Ctrl+Alt+R', clean_temp: true, trim_background_apps: false, start_with_windows: false, close_to_tray: true, start_hidden: true, dark_mode: false, auto_threshold: false, threshold_percent: 75 }, memory: { available: false, used_gb: 0, total_gb: 0, percent: 0 }, status: 'Starting…', logs: [], update_version: null, current_version: 'v0.3.9', cleaning: false, hotkey_active: true };
 let revision = 0;
 let saveTimer = 0;
 let settingsDirty = false;
@@ -92,6 +92,7 @@ function settingsModal(s: Settings): string {
   return `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-head"><h2 id="modal-title">App settings</h2><button class="icon-button" data-action="close-settings" aria-label="Close settings" title="Close">✕</button></div>
     ${toggleRow('start_with_windows', 'Start with Windows', 'Launches at sign-in; a UAC prompt may appear', s.start_with_windows)}
+    ${toggleRow('start_hidden', 'Start hidden in tray', 'Starts in the tray; click the icon to open', s.start_hidden)}
     ${toggleRow('close_to_tray', 'Close to tray', 'Keeps RAMOpt running when the window closes', s.close_to_tray)}
     ${toggleRow('dark_mode', 'Dark mode', 'Uses the dark theme', s.dark_mode)}
   </div>`;

@@ -29,6 +29,8 @@ static UPDATE_STARTED: AtomicBool = AtomicBool::new(false);
 static UI_READY: AtomicBool = AtomicBool::new(false);
 /// Shows the window anyway if the UI never reports ready, so a broken page is never an invisible app.
 const READY_FALLBACK: Duration = Duration::from_secs(10);
+/// Set at launch when "Start hidden in tray" is on and the tray icon exists: the window is not shown on its own.
+static START_HIDDEN: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Serialize)]
 struct MemorySnapshot {
@@ -336,7 +338,7 @@ fn save_settings(
 /// The UI has rendered its first full screen in the saved theme: show the window now (it is created hidden).
 #[tauri::command]
 fn frontend_ready(a: AppHandle) {
-    if !UI_READY.swap(true, Ordering::AcqRel) {
+    if !UI_READY.swap(true, Ordering::AcqRel) && !START_HIDDEN.load(Ordering::Acquire) {
         show(&a);
     }
 }
@@ -984,7 +986,7 @@ pub fn run() {
             let fallback = app.handle().clone();
             thread::spawn(move || {
                 thread::sleep(READY_FALLBACK);
-                if !UI_READY.swap(true, Ordering::AcqRel) {
+                if !UI_READY.swap(true, Ordering::AcqRel) && !START_HIDDEN.load(Ordering::Acquire) {
                     backend::log("UI did not report ready in time; showing the window anyway");
                     let app = fallback.clone();
                     let _ = fallback.run_on_main_thread(move || show(&app));
@@ -995,8 +997,10 @@ pub fn run() {
                 lock(&state.settings).start_with_windows,
             );
             // At early logon the shell may not be ready; a missing tray must not abort startup.
-            if let Err(e) = setup_tray(app) {
-                backend::log(format!("Tray setup failed: {e}"));
+            match setup_tray(app) {
+                // Without a tray icon a hidden window could never be opened, so it is shown as usual.
+                Ok(()) => START_HIDDEN.store(lock(&state.settings).start_hidden, Ordering::Release),
+                Err(e) => backend::log(format!("Tray setup failed: {e}")),
             }
             let handle = app.handle().clone();
             workers(handle.clone(), state.clone());
